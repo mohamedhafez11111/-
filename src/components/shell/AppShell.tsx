@@ -11,6 +11,7 @@ import { useTutorAvailable } from "@/lib/tutor";
 import { BRAND } from "@/content/branding";
 import { useProgress, levelOf } from "@/lib/progress";
 import { Num } from "@/components/ui/MathText";
+import { TermSwitch } from "@/components/ui/TermSwitch";
 
 function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
@@ -180,7 +181,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-col">
           <header className="no-print sticky top-0 z-40 flex items-center justify-between gap-3 border-b line bg-[var(--surface)]/90 px-4 py-2 backdrop-blur">
             <div className="lg:hidden"><Logo compact={false} /></div>
-            <div className="hidden lg:block" />
+            <div className="hidden lg:block"><TermSwitch /></div>
             <div className="flex items-center gap-2">
               <XpPill />
               <button className="btn btn-ghost !min-h-[40px] !px-3 text-sm" onClick={() => { setSettings({ digits: settings.digits === "western" ? "eastern" : "western" }); if (settings.digits === "eastern") setTimeout(() => window.location.reload(), 50); }} title="تبديل شكل الأرقام" aria-label="تبديل شكل الأرقام" data-keep-digits>
@@ -224,6 +225,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="absolute inset-0 bg-black/40" onClick={() => setDrawer(false)} />
           <div className="absolute inset-y-0 right-0 flex w-[85%] max-w-sm flex-col gap-1 overflow-y-auto surface p-4 anim-pop">
             <div className="mb-3 flex items-center justify-between"><Logo /><button className="btn btn-ghost !px-3" onClick={() => setDrawer(false)} aria-label="إغلاق"><Icon name="close" /></button></div>
+            <TermSwitch className="mb-2 self-start" />
             {navItems.map((n) => (
               <Link key={n.href} href={n.href} className={`flex items-center gap-3 rounded-xl px-3 py-3 font-medium ${isActive(path, n.href) ? "bg-brand-50 text-brand-700 dark:bg-brand-900/60 dark:text-white" : ""}`}>
                 <Icon name={n.icon} size={20} />{n.label}

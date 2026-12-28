@@ -1,7 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { UNITS, LESSONS, BANK_QUESTIONS, LESSON_BY_ID, lc } from "@/content";
+import { BANK_QUESTIONS, LESSON_BY_ID, lc } from "@/content";
+import { unitsOfTerm, lessonsOfTerm, questionsOfTerm, termShort } from "@/content/terms";
+import { TermSwitch } from "@/components/ui/TermSwitch";
+import { useTerm } from "@/lib/term";
+import { dailySet } from "@/lib/daily";
 import type { Question } from "@/content/types";
 import { PageHeader, Bar, Empty } from "@/components/ui/bits";
 import { PracticeQuestion } from "@/components/questions/QuestionCard";
@@ -11,38 +15,22 @@ import { MathText, Num } from "@/components/ui/MathText";
 import { Icon } from "@/components/ui/Icon";
 import { useLocal } from "@/lib/storage";
 
-function seeded(seed: string) {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
-  return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 100000) / 100000; };
-}
-
-function dailySet(): Question[] {
-  const rnd = seeded("daily-" + today());
-  const pool = BANK_QUESTIONS.filter((q) => q.type === "mcq" || q.type === "numeric" || q.type === "tf");
-  const out: Question[] = [];
-  const usedLessons = new Set<string>();
-  for (let i = 0; out.length < 5 && i < 400; i++) {
-    const q = pool[Math.floor(rnd() * pool.length)];
-    if (!usedLessons.has(q.lessonId)) { usedLessons.add(q.lessonId); out.push(q); }
-  }
-  return out;
-}
-
 function Flashcards() {
-  const [unit, setUnit] = useState("all");
-  const cards = useMemo(() => LESSONS.filter((l) => unit === "all" || l.unitId === unit).flatMap((l) => [
+  const [term] = useTerm();
+  const [picked, setUnit] = useState("all");
+  const unit = unitsOfTerm(term).some((u) => u.id === picked) ? picked : "all";
+  const cards = useMemo(() => lessonsOfTerm(term).filter((l) => unit === "all" || l.unitId === unit).flatMap((l) => [
     ...l.rules.map((r) => ({ front: r.title, back: r.text, lesson: l.id })),
     ...(l.vocabulary ?? []).map((v) => ({ front: v.ar, back: `بالإنجليزية: ${v.en}`, lesson: l.id })),
-  ]), [unit]);
+  ]), [unit, term]);
   const [i, setI] = useState(0);
   const [flip, setFlip] = useState(false);
-  useEffect(() => { setI(0); setFlip(false); }, [unit]);
+  useEffect(() => { setI(0); setFlip(false); }, [unit, term]);
   const c = cards[i % Math.max(1, cards.length)];
   return (
     <div className="space-y-3">
       <select className="input max-w-xs" value={unit} onChange={(e) => setUnit(e.target.value)} aria-label="الوحدة">
-        <option value="all">كل الوحدات</option>{UNITS.map((u) => <option key={u.id} value={u.id}>الوحدة {u.number}: {u.title}</option>)}
+        <option value="all">كل الوحدات</option>{unitsOfTerm(term).map((u) => <option key={u.id} value={u.id}>الوحدة {u.number}: {u.title}</option>)}
       </select>
       {c && (
         <button onClick={() => setFlip(!flip)} className={`anim-pop grid min-h-[180px] w-full place-items-center rounded-2xl p-6 text-center text-xl font-bold shadow-lg transition ${flip ? "bg-ok-50 text-ok-700 dark:bg-ok-700/20 dark:text-ok-50" : "bg-gradient-to-br from-brand-500 to-brand-700 text-white"}`} key={i + String(flip)} aria-label="اقلب البطاقة">
@@ -63,14 +51,15 @@ function Flashcards() {
 
 export default function ReviewPage() {
   const { p } = useProgress();
-  const daily = useMemo(dailySet, []);
+  const [term] = useTerm();
+  const daily = useMemo(() => dailySet(term, today()), [term]);
   const [dailyDone, setDailyDone] = useState<Record<string, boolean>>({});
-  const weak = weakSkills(p);
+  const weak = weakSkills(p, 6, term);
   const [smart, setSmart] = useState<Question[] | null>(null);
   const [quick, setQuick] = useState<Question[] | null>(null);
   const [examDate, setExamDate] = useLocal("exam-date", "");
 
-  useEffect(() => { if (p.daily.date === today()) setDailyDone(Object.fromEntries(daily.slice(0, p.daily.done).map((q) => [q.id, true]))); }, [p.daily.date]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p.daily.date === today()) setDailyDone(Object.fromEntries(daily.slice(0, p.daily.done).map((q) => [q.id, true]))); }, [p.daily.date, daily]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const buildSmart = () => {
     const qs: Question[] = [];
@@ -85,7 +74,7 @@ export default function ReviewPage() {
 
   // خطة المراجعة المقترحة: ترتيب الوحدات من الأضعف إلى الأقوى وتوزيعها على الأيام المتبقية
   const daysLeft = examDate ? Math.max(1, Math.ceil((new Date(examDate).getTime() - Date.now()) / 86400000)) : 7;
-  const ordered = [...UNITS].sort((a, b) => unitMastery(p, a.id) - unitMastery(p, b.id));
+  const ordered = unitsOfTerm(term).sort((a, b) => unitMastery(p, a.id) - unitMastery(p, b.id));
   const plan = Array.from({ length: Math.min(daysLeft, 14) }, (_, d) => {
     const n = Math.min(daysLeft, 14);
     const per = Math.ceil(ordered.length / Math.max(1, n - 1));
@@ -94,11 +83,13 @@ export default function ReviewPage() {
     return { day: d + 1, items: us.length ? us.map((u) => `الوحدة ${u.number}: ${u.title}`) : ["مراجعة الأسئلة الصعبة وبطاقات القوانين"], units: us.map((u) => u.id) };
   });
 
-  const mistakesAll = LESSONS.flatMap((l) => l.mistakes.map((m) => ({ ...m, lesson: l.id })));
+  const mistakesAll = lessonsOfTerm(term).flatMap((l) => l.mistakes.map((m) => ({ ...m, lesson: l.id })));
 
   return (
     <div className="space-y-6">
-      <PageHeader icon="review" title="المراجعة والاستعداد للاختبارات" subtitle="تحدٍّ يومي، ومراجعة ذكية تقترح تدريبات في المهارات التي تخطئ فيها، وبطاقات قوانين، وخطة مراجعة مقترحة." />
+      <PageHeader icon="review" title="المراجعة والاستعداد للاختبارات" subtitle="تحدٍّ يومي، ومراجعة ذكية تقترح تدريبات في المهارات التي تخطئ فيها، وبطاقات قوانين، وخطة مراجعة مقترحة.">
+        <TermSwitch className="lg:hidden" />
+      </PageHeader>
 
       <section id="daily" className="card scroll-mt-24 space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -137,14 +128,14 @@ export default function ReviewPage() {
 
       <section className="card space-y-3 p-5">
         <h2 className="text-xl font-bold">⚡ أسئلة سريعة</h2>
-        <button className="btn btn-soft" onClick={() => setQuick([...BANK_QUESTIONS].filter((q) => q.difficulty <= 2).sort(() => Math.random() - 0.5).slice(0, 5))}>أعطني 5 أسئلة سريعة</button>
+        <button className="btn btn-soft" onClick={() => setQuick(questionsOfTerm(BANK_QUESTIONS, term).filter((q) => q.difficulty <= 2).sort(() => Math.random() - 0.5).slice(0, 5))}>أعطني 5 أسئلة سريعة</button>
         {quick?.map((q, i) => <PracticeQuestion key={q.id} question={q} index={i} total={5} compact />)}
       </section>
 
       <section className="card space-y-3 p-5">
         <h2 className="text-xl font-bold">📖 المراجعة حسب الوحدة والدرس</h2>
         <div className="grid gap-3 md:grid-cols-2">
-          {UNITS.map((u) => (
+          {unitsOfTerm(term).map((u) => (
             <div key={u.id} className="rounded-xl border line p-3">
               <div className="mb-1 flex items-center justify-between"><b style={{ color: u.color }}>الوحدة <Num>{u.number}</Num>: {u.title}</b><Link className="text-xs font-semibold text-brand-600" href={`/exams?mode=unit&unit=${u.id}`}>اختبار الوحدة</Link></div>
               <Bar value={unitMastery(p, u.id)} color={u.color} />
@@ -152,7 +143,7 @@ export default function ReviewPage() {
             </div>
           ))}
         </div>
-        <Link href="/exams?mode=term" className="btn btn-primary">الاختبار الشامل للفصل الأول</Link>
+        <Link href="/exams?mode=term" className="btn btn-primary">الاختبار الشامل ل{termShort(term).slice(1)}</Link>
       </section>
 
       <section className="card space-y-3 p-5">

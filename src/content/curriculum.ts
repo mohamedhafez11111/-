@@ -7,6 +7,7 @@ import type { Unit } from "./types";
 export const UNITS: Unit[] = [
   {
     id: "u1",
+    term: 1,
     number: 1,
     title: "استخدام التمثيلات البيانية",
     color: "#2b7de9",
@@ -18,6 +19,7 @@ export const UNITS: Unit[] = [
   },
   {
     id: "u2",
+    term: 1,
     number: 2,
     title: "جمع البيانات وتمثيلها",
     color: "#0e9f6e",
@@ -29,6 +31,7 @@ export const UNITS: Unit[] = [
   },
   {
     id: "u3",
+    term: 1,
     number: 3,
     title: "المعالجة الجبرية",
     color: "#7c3aed",
@@ -40,6 +43,7 @@ export const UNITS: Unit[] = [
   },
   {
     id: "u4",
+    term: 1,
     number: 4,
     title: "الدوائر",
     color: "#d97706",
@@ -51,6 +55,7 @@ export const UNITS: Unit[] = [
   },
   {
     id: "u5",
+    term: 1,
     number: 5,
     title: "المقاييس الإحصائية والانتشار",
     color: "#db2777",
@@ -62,6 +67,7 @@ export const UNITS: Unit[] = [
   },
   {
     id: "u6",
+    term: 1,
     number: 6,
     title: "التناسب",
     color: "#0891b2",
@@ -72,6 +78,7 @@ export const UNITS: Unit[] = [
   },
   {
     id: "u7",
+    term: 1,
     number: 7,
     title: "المزيد من التمثيلات الإحصائية",
     color: "#ea580c",
@@ -83,6 +90,7 @@ export const UNITS: Unit[] = [
   },
   {
     id: "u8",
+    term: 1,
     number: 8,
     title: "الدوال",
     color: "#4f46e5",

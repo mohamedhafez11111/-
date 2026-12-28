@@ -2,6 +2,9 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { UNITS, LESSONS, BANK_QUESTIONS, QUESTION_BY_ID, lc } from "@/content";
+import { unitsOfTerm, lessonsOfTerm, questionsOfTerm, termOfLesson, termOfUnit, termLabel } from "@/content/terms";
+import { TermSwitch } from "@/components/ui/TermSwitch";
+import { useTerm, selectTerm } from "@/lib/term";
 import type { Question } from "@/content/types";
 import { PageHeader, usePublicContent } from "@/components/ui/bits";
 import { ExamRunner, type ExamConfig, type SavedExam } from "@/components/exams/ExamRunner";
@@ -14,7 +17,7 @@ type Kind = "lesson" | "unit" | "term" | "practice" | "simulation";
 const KINDS: { k: Kind; t: string; d: string; icon: string }[] = [
   { k: "lesson", t: "اختبار قصير لدرس", d: "5–10 أسئلة على درس واحد", icon: "📝" },
   { k: "unit", t: "اختبار وحدة", d: "أسئلة متدرجة على دروس وحدة كاملة", icon: "📚" },
-  { k: "term", t: "اختبار شامل للفصل الأول", d: "أسئلة من جميع الوحدات الثماني", icon: "🎓" },
+  { k: "term", t: "اختبار شامل للفصل", d: "أسئلة من جميع وحدات الفصل الدراسي", icon: "🎓" },
   { k: "practice", t: "اختبار تدريبي دون درجات", d: "للتدريب الحر دون تسجيل نتيجة", icon: "🏋️" },
   { k: "simulation", t: "محاكاة الاختبار المدرسي", d: "نمط امتحان نهاية الفصل: درجات حسب الصعوبة ووقت أطول", icon: "⏱️" },
 ];
@@ -51,8 +54,15 @@ function ExamsInner() {
   const { p } = useProgress();
   const { data: pub } = usePublicContent();
   const [kind, setKind] = useState<Kind>((sp.get("mode") as Kind) ?? "lesson");
-  const [lesson, setLesson] = useState(sp.get("lesson") ?? LESSONS[0].id);
-  const [unit, setUnit] = useState(sp.get("unit") ?? "u1");
+  const [term] = useTerm();
+  const units = unitsOfTerm(term);
+  const lessons = lessonsOfTerm(term);
+  const spLesson = sp.get("lesson"), spUnit = sp.get("unit");
+  const [pickedLesson, setLesson] = useState(spLesson ?? "");
+  const [pickedUnit, setUnit] = useState(spUnit ?? "");
+  const lesson = lessons.some((l) => l.id === pickedLesson) ? pickedLesson : lessons[0].id;
+  const unit = units.some((u) => u.id === pickedUnit) ? pickedUnit : units[0].id;
+  useEffect(() => { selectTerm((spLesson && termOfLesson(spLesson)) || (spUnit && termOfUnit(spUnit)) || undefined); }, [spLesson, spUnit]);
   const [count, setCount] = useState(10);
   const [minutes, setMinutes] = useState(15);
   const [diffs, setDiffs] = useState<number[]>([1, 2, 3, 4]);
@@ -76,8 +86,8 @@ function ExamsInner() {
     if (custom) { src = pool.filter((q) => custom.lessonIds.includes(q.lessonId)); title = custom.title; }
     else if (kind === "lesson") { src = pool.filter((q) => q.lessonId === lesson); title = `اختبار الدرس ${lc(lesson)}`; }
     else if (kind === "unit") { const u = UNITS.find((x) => x.id === unit)!; src = pool.filter((q) => u.lessonIds.includes(q.lessonId)); title = `اختبار الوحدة ${u.number}: ${u.title}`; }
-    else if (kind === "practice") { const l = sp.get("lesson"); const u = sp.get("unit"); src = l ? pool.filter((q) => q.lessonId === l) : u ? pool.filter((q) => LESSONS.find((x) => x.id === q.lessonId)?.unitId === u) : pool; title = "اختبار تدريبي"; }
-    else { src = pool; title = kind === "simulation" ? "محاكاة امتحان نهاية الفصل الدراسي الأول" : "الاختبار الشامل للفصل الدراسي الأول"; }
+    else if (kind === "practice") { src = spLesson ? pool.filter((q) => q.lessonId === spLesson) : spUnit ? pool.filter((q) => LESSONS.find((x) => x.id === q.lessonId)?.unitId === spUnit) : questionsOfTerm(pool, term); title = "اختبار تدريبي"; }
+    else { src = questionsOfTerm(pool, term); title = kind === "simulation" ? `محاكاة امتحان نهاية ${termLabel(term)}` : `الاختبار الشامل ل${termLabel(term).slice(1)}`; }
     const n = Math.min(custom?.count ?? count, src.length);
     const qs = pickBalanced(src, n, custom?.difficulty ?? diffs);
     setCfg({
@@ -95,7 +105,9 @@ function ExamsInner() {
 
   return (
     <div>
-      <PageHeader icon="exam" title="الاختبارات الإلكترونية" subtitle="اختبارات بتوقيت، وترتيب عشوائي للأسئلة والخيارات، وحفظ تلقائي للإجابات، وتصحيح فوري مع تحليل المهارات والحل النموذجي بعد التسليم." />
+      <PageHeader icon="exam" title="الاختبارات الإلكترونية" subtitle="اختبارات بتوقيت، وترتيب عشوائي للأسئلة والخيارات، وحفظ تلقائي للإجابات، وتصحيح فوري مع تحليل المهارات والحل النموذجي بعد التسليم.">
+        <TermSwitch className="lg:hidden" />
+      </PageHeader>
       {resume && resume.qids && (
         <div className="card mb-4 flex flex-wrap items-center justify-between gap-3 border-r-4 border-r-warn-500 p-4 text-sm">
           <span>لديك اختبار لم يُسلَّم بعد على هذا الجهاز: <b>{resume.title}</b></span>
@@ -131,12 +143,12 @@ function ExamsInner() {
       <div className="card mt-5 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
         {kind === "lesson" && (
           <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold">الدرس</span>
-            <select className="input" value={lesson} onChange={(e) => setLesson(e.target.value)}>{LESSONS.map((l) => <option key={l.id} value={l.id}>{lc(l.id)} {l.title}</option>)}</select>
+            <select className="input" value={lesson} onChange={(e) => setLesson(e.target.value)}>{lessons.map((l) => <option key={l.id} value={l.id}>{lc(l.id)} {l.title}</option>)}</select>
           </label>
         )}
         {kind === "unit" && (
           <label className="block sm:col-span-2"><span className="mb-1 block text-sm font-semibold">الوحدة</span>
-            <select className="input" value={unit} onChange={(e) => setUnit(e.target.value)}>{UNITS.map((u) => <option key={u.id} value={u.id}>الوحدة {u.number}: {u.title}</option>)}</select>
+            <select className="input" value={unit} onChange={(e) => setUnit(e.target.value)}>{units.map((u) => <option key={u.id} value={u.id}>الوحدة {u.number}: {u.title}</option>)}</select>
           </label>
         )}
         <label className="block"><span className="mb-1 block text-sm font-semibold">عدد الأسئلة</span><input type="number" min={3} max={40} className="input" value={count} onChange={(e) => setCount(Math.max(3, Math.min(40, Number(e.target.value))))} /></label>

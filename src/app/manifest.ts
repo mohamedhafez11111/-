@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { ACTIVE_TERMS_TEXT } from "@/content/terms";
 
 export const dynamic = "force-static";
 
@@ -6,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "منصة الرياضيات التفاعلية – مدارس الطالب الذكي الخاصة",
     short_name: "رياضيات العاشر",
-    description: "دروس ومختبرات واختبارات وألعاب ومعلم ذكي لرياضيات الصف العاشر – سلطنة عُمان – الفصل الأول",
+    description: `دروس ومختبرات واختبارات وألعاب ومعلم ذكي لرياضيات الصف العاشر – سلطنة عُمان – ${ACTIVE_TERMS_TEXT}`,
     start_url: "/",
     scope: "/",
     display: "standalone",

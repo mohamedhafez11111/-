@@ -5,8 +5,10 @@
  */
 import { useMemo } from "react";
 import { useLocal, readLS, writeLS } from "./storage";
-import type { Question } from "@/content/types";
+import type { Question, Term } from "@/content/types";
 import { LESSONS, SKILL_BY_ID, UNITS, BANK_QUESTIONS, lc } from "@/content";
+import { lessonsOfTerm, termOfLesson } from "@/content/terms";
+import { selectTerm } from "./term";
 
 export interface ProgressState {
   v: 1;
@@ -55,7 +57,7 @@ export const BADGES: BadgeDef[] = [
   { id: "fifty-right", name: "رامي الأهداف", desc: "50 إجابة صحيحة", icon: "🏹", test: (p) => Object.values(p.answers).filter((a) => a.c > 0).length >= 50 },
   { id: "first-lesson", name: "أول درس", desc: "أكملت درساً كاملاً", icon: "📘", test: (p) => Object.values(p.lessons).some((l) => l.completed) },
   { id: "five-lessons", name: "قارئ نهم", desc: "أكملت 5 دروس", icon: "📚", test: (p) => Object.values(p.lessons).filter((l) => l.completed).length >= 5 },
-  { id: "all-lessons", name: "ختمت المنهج", desc: "أكملت جميع دروس الفصل الأول", icon: "🏆", test: (p) => LESSONS.every((l) => p.lessons[l.id]?.completed) },
+  { id: "all-lessons", name: "ختمت المنهج", desc: "أكملت جميع دروس الفصل الأول", icon: "🏆", test: (p) => lessonsOfTerm(1).every((l) => p.lessons[l.id]?.completed) },
   { id: "unit-master", name: "سيد الوحدة", desc: "أتقنت جميع مهارات وحدة", icon: "👑", test: (p) => UNITS.some((u) => unitMastery(p, u.id) >= 0.8) },
   { id: "exam-90", name: "امتياز", desc: "90% أو أكثر في اختبار", icon: "⭐", test: (p) => p.exams.some((e) => e.pct >= 90) },
   { id: "gamer", name: "لاعب ذكي", desc: "لعبت 5 ألعاب", icon: "🎮", test: (p) => p.games.length >= 5 },
@@ -115,6 +117,8 @@ export function recordAnswer(q: Question, correct: boolean, opts: { silent?: boo
 }
 
 export function openLesson(id: string) {
+  // فتح درس من رابط محفوظ يجعل بقية الصفحات تعرض فصله
+  selectTerm(termOfLesson(id));
   updateProgress((p) => {
     const l = p.lessons[id] ?? { opened: 0, sections: [] };
     const first = !p.lessons[id];
@@ -190,15 +194,21 @@ export function lessonProgress(p: ProgressState, lessonId: string): number {
   return Math.min(0.9, l.sections.length / (lesson.sections.length + 1));
 }
 
-export function curriculumProgress(p: ProgressState): number {
-  return LESSONS.reduce((a, l) => a + lessonProgress(p, l.id), 0) / LESSONS.length;
+/** نسبة إنجاز فصل واحد، حتى لا تنخفض نسبة الطالب عند إضافة فصل جديد */
+export function curriculumProgress(p: ProgressState, term: Term): number {
+  const ls = lessonsOfTerm(term);
+  return ls.length ? ls.reduce((a, l) => a + lessonProgress(p, l.id), 0) / ls.length : 0;
 }
 
-export function weakSkills(p: ProgressState, limit = 6) {
+export function completedLessons(p: ProgressState, term: Term): number {
+  return lessonsOfTerm(term).filter((l) => p.lessons[l.id]?.completed).length;
+}
+
+export function weakSkills(p: ProgressState, limit: number, term: Term) {
   return Object.entries(p.skills)
     .filter(([, s]) => s.w > 0 && s.c + s.w >= 2)
     .map(([id, s]) => ({ id, name: SKILL_BY_ID[id]?.name ?? id, lessonId: SKILL_BY_ID[id]?.lessonId, acc: s.c / (s.c + s.w), w: s.w }))
-    .filter((s) => s.acc < 0.75)
+    .filter((s) => s.acc < 0.75 && !!s.lessonId && termOfLesson(s.lessonId) === term)
     .sort((a, b) => a.acc - b.acc || b.w - a.w)
     .slice(0, limit);
 }

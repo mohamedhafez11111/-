@@ -2,7 +2,10 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { UNITS, LESSONS, BANK_QUESTIONS, SKILLS, UNIT_BY_ID, lc } from "@/content";
+import { LESSONS, BANK_QUESTIONS, SKILLS, SKILL_BY_ID, UNIT_BY_ID, lc } from "@/content";
+import { unitsOfTerm, lessonsOfTerm, questionsOfTerm, termOfLesson } from "@/content/terms";
+import { TermSwitch } from "@/components/ui/TermSwitch";
+import { useTerm, selectTerm } from "@/lib/term";
 import { DIFFICULTY_LABEL, QTYPE_LABEL, type QuestionType } from "@/content/types";
 import { PageHeader, usePublicContent, Empty } from "@/components/ui/bits";
 import { PracticeQuestion } from "@/components/questions/QuestionCard";
@@ -16,17 +19,24 @@ function BankInner() {
   const sp = useSearchParams();
   const { p } = useProgress();
   const { data: pub } = usePublicContent();
-  const [unit, setUnit] = useState("all");
-  const [lesson, setLesson] = useState(sp.get("lesson") ?? "all");
-  const [skill, setSkill] = useState(sp.get("skill") ?? "all");
+  const [term] = useTerm();
+  const [pickedUnit, setUnit] = useState("all");
+  const [pickedLesson, setLesson] = useState(sp.get("lesson") ?? "all");
+  const [pickedSkill, setSkill] = useState(sp.get("skill") ?? "all");
   const [diff, setDiff] = useState("all");
   const [type, setType] = useState("all");
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(0);
+  // تصفية تخص الفصل الآخر تُعدّ «الكل» ما دام الطالب في هذا الفصل
+  const unit = unitsOfTerm(term).some((u) => u.id === pickedUnit) ? pickedUnit : "all";
+  const lesson = termOfLesson(pickedLesson) === term ? pickedLesson : "all";
+  const skill = termOfLesson(SKILL_BY_ID[pickedSkill]?.lessonId ?? "") === term ? pickedSkill : "all";
+  // رابط إلى درس أو مهارة يعرض فصلها
+  useEffect(() => { const id = sp.get("lesson") ?? SKILL_BY_ID[sp.get("skill") ?? ""]?.lessonId; if (id) selectTerm(termOfLesson(id)); }, [sp]);
   useEffect(() => { const l = sp.get("lesson"); if (l) { setLesson(l); setUnit(LESSONS.find((x) => x.id === l)?.unitId ?? "all"); } }, [sp]);
-  useEffect(() => setPage(0), [unit, lesson, skill, diff, type, status]);
+  useEffect(() => setPage(0), [term, unit, lesson, skill, diff, type, status]);
 
-  const all = useMemo(() => [...BANK_QUESTIONS, ...pub.questions].filter((q) => !pub.hiddenQuestions.includes(q.id)), [pub]);
+  const all = useMemo(() => questionsOfTerm([...BANK_QUESTIONS, ...pub.questions], term).filter((q) => !pub.hiddenQuestions.includes(q.id)), [pub, term]);
   const list = all.filter((q) => {
     const l = LESSONS.find((x) => x.id === q.lessonId);
     if (unit !== "all" && l?.unitId !== unit) return false;
@@ -40,18 +50,19 @@ function BankInner() {
     if (status === "right" && !(a && a.last)) return false;
     return true;
   });
-  const lessons = LESSONS.filter((l) => unit === "all" || l.unitId === unit);
-  const skills = SKILLS.filter((s) => (lesson === "all" ? unit === "all" || s.unitId === unit : s.lessonId === lesson));
+  const lessons = lessonsOfTerm(term).filter((l) => unit === "all" || l.unitId === unit);
+  const skills = SKILLS.filter((s) => termOfLesson(s.lessonId) === term && (lesson === "all" ? unit === "all" || s.unitId === unit : s.lessonId === lesson));
   const pages = Math.ceil(list.length / PAGE);
 
   return (
     <div>
       <PageHeader icon="bank" title="بنك الأسئلة" subtitle={`${all.length} سؤالاً منظمة حسب الوحدة والدرس والمهارة والصعوبة والنوع، مع تصحيح فوري وشرح وسؤال مشابه عند الخطأ.`}>
+        <TermSwitch className="lg:hidden" />
         <Link href={`/exams?mode=practice${lesson !== "all" ? `&lesson=${lesson}` : unit !== "all" ? `&unit=${unit}` : ""}`} className="btn btn-primary"><Icon name="exam" size={18} /> اختبار عشوائي من هذا الاختيار</Link>
       </PageHeader>
       <div className="card mb-5 grid gap-2 p-3 sm:grid-cols-3 lg:grid-cols-6">
         <select className="input" value={unit} onChange={(e) => { setUnit(e.target.value); setLesson("all"); setSkill("all"); }} aria-label="الوحدة">
-          <option value="all">كل الوحدات</option>{UNITS.map((u) => <option key={u.id} value={u.id}>الوحدة {u.number}: {u.title}</option>)}
+          <option value="all">كل الوحدات</option>{unitsOfTerm(term).map((u) => <option key={u.id} value={u.id}>الوحدة {u.number}: {u.title}</option>)}
         </select>
         <select className="input" value={lesson} onChange={(e) => { setLesson(e.target.value); setSkill("all"); }} aria-label="الدرس">
           <option value="all">كل الدروس</option>{lessons.map((l) => <option key={l.id} value={l.id}>{lc(l.id)} {l.title}</option>)}
