@@ -1,6 +1,10 @@
 "use client";
 import Link from "next/link";
-import { UNITS, LESSON_BY_ID, questionsOfLesson, lc } from "@/content";
+import { useEffect, useRef } from "react";
+import { LESSON_BY_ID, questionsOfLesson, lc } from "@/content";
+import { unitsOfTerm, termOfUnit, termLabel } from "@/content/terms";
+import { TermSwitch } from "@/components/ui/TermSwitch";
+import { useTerm, selectTerm } from "@/lib/term";
 import { LAB_META } from "@/components/labs/meta";
 import { useProgress, lessonProgress, skillMastery } from "@/lib/progress";
 import { PageHeader, UnitBadge, Bar } from "@/components/ui/bits";
@@ -9,11 +13,32 @@ import { Num } from "@/components/ui/MathText";
 
 export default function CurriculumPage() {
   const { p } = useProgress();
+  const [term] = useTerm();
+  // رابط مباشر إلى وحدة (مثل ‎/curriculum#u3) يعرض فصلها أولاً ثم ينتقل إليها
+  const target = useRef("");
+  useEffect(() => {
+    const go = () => {
+      const id = window.location.hash.slice(1);
+      const t = termOfUnit(id);
+      if (!t) return;
+      target.current = id;
+      selectTerm(t);
+    };
+    go();
+    window.addEventListener("hashchange", go);
+    return () => window.removeEventListener("hashchange", go);
+  }, []);
+  useEffect(() => {
+    const el = target.current && document.getElementById(target.current);
+    if (el) { el.scrollIntoView(); target.current = ""; }
+  }, [term]);
   return (
     <div>
-      <PageHeader icon="map" title="خريطة المنهج" subtitle="الوحدات الثماني ودروسها كما وردت في كتاب الطالب وكتاب النشاط – الصف العاشر – الفصل الدراسي الأول، مع المهارات والمتطلبات السابقة والأدوات المرتبطة بكل درس." />
+      <PageHeader icon="map" title="خريطة المنهج" subtitle={`الوحدات ودروسها كما وردت في كتاب الطالب وكتاب النشاط – الصف العاشر – ${termLabel(term)}، مع المهارات والمتطلبات السابقة والأدوات المرتبطة بكل درس.`}>
+        <TermSwitch className="lg:hidden" />
+      </PageHeader>
       <ol className="relative space-y-6 border-r-2 border-dashed line pr-6">
-        {UNITS.map((u) => (
+        {unitsOfTerm(term).map((u) => (
           <li key={u.id} id={u.id} className="scroll-mt-24">
             <span className="absolute -right-[13px] mt-3 h-6 w-6 rounded-full border-4 border-[var(--bg)]" style={{ background: u.color }} />
             <div className="card overflow-hidden">

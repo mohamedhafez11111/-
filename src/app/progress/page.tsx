@@ -1,21 +1,25 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { UNITS, LESSONS } from "@/content";
+import { LESSONS } from "@/content";
+import { unitsOfTerm, lessonsOfTerm, termShort } from "@/content/terms";
+import { TermSwitch } from "@/components/ui/TermSwitch";
+import { useTerm } from "@/lib/term";
 import { PageHeader, Ring, Bar } from "@/components/ui/bits";
-import { useProgress, curriculumProgress, stats, unitMastery, weakSkills, levelOf, BADGES, resetProgress, skillMastery } from "@/lib/progress";
+import { useProgress, curriculumProgress, completedLessons, stats, unitMastery, weakSkills, levelOf, BADGES, resetProgress, skillMastery } from "@/lib/progress";
 import { exportAll, importAll } from "@/lib/storage";
 import { Num } from "@/components/ui/MathText";
 import { Icon } from "@/components/ui/Icon";
 
 export default function ProgressPage() {
   const { p, ready } = useProgress();
+  const [term] = useTerm();
   const st = stats(p);
   const lv = levelOf(p.xp);
-  const weak = weakSkills(p, 8);
+  const weak = weakSkills(p, 8, term);
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState("");
-  const mastered = UNITS.filter((u) => unitMastery(p, u.id) >= 0.7);
+  const mastered = unitsOfTerm(term).filter((u) => unitMastery(p, u.id) >= 0.7);
 
   const doExport = () => {
     const blob = new Blob([JSON.stringify({ app: "math10-oman", exportedAt: new Date().toISOString(), data: exportAll() }, null, 2)], { type: "application/json" });
@@ -37,6 +41,7 @@ export default function ProgressPage() {
   return (
     <div className="space-y-6">
       <PageHeader icon="trophy" title="إنجازاتي وتقدمي" subtitle="هذه البيانات محفوظة على هذا الجهاز فقط ولا تمثل أداءك على الأجهزة الأخرى (لا توجد مزامنة سحابية لحسابات الطلاب). يمكنك نقلها يدوياً بالتصدير والاستيراد.">
+        <TermSwitch className="lg:hidden" />
         <button className="btn btn-ghost" onClick={doExport}><Icon name="download" size={18} /> تصدير نسخة احتياطية</button>
         <button className="btn btn-ghost" onClick={() => fileRef.current?.click()}><Icon name="upload" size={18} /> استيراد</button>
         <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) doImport(f); e.target.value = ""; }} />
@@ -44,7 +49,7 @@ export default function ProgressPage() {
       {msg && <div className="card p-3 text-sm">{msg}</div>}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card flex items-center gap-4 p-4"><Ring value={ready ? curriculumProgress(p) : 0} size={72} /><div><div className="text-sm muted">إنجاز المنهج</div><div className="font-bold"><Num>{`${st.lessonsCompleted}/${LESSONS.length}`}</Num> دروس مكتملة</div></div></div>
+        <div className="card flex items-center gap-4 p-4"><Ring value={ready ? curriculumProgress(p, term) : 0} size={72} /><div><div className="text-sm muted">إنجاز {termShort(term)}</div><div className="font-bold"><Num>{`${completedLessons(p, term)}/${lessonsOfTerm(term).length}`}</Num> دروس مكتملة</div></div></div>
         <div className="card p-4"><div className="text-sm muted">الأسئلة</div><div className="text-2xl font-bold"><Num>{st.attempts}</Num> محاولة</div><div className="text-sm">لـ <Num>{st.answeredQuestions}</Num> سؤالاً مختلفاً</div></div>
         <div className="card p-4"><div className="text-sm muted">نسبة الإجابات الصحيحة</div><div className="text-2xl font-bold"><Num>{`${Math.round(st.accuracy * 100)}%`}</Num></div><Bar value={st.accuracy} color="#16a34a" /></div>
         <div className="card p-4"><div className="text-sm muted">المستوى <Num>{lv.level}</Num>: {lv.name}</div><div className="text-2xl font-bold">⚡ <Num>{p.xp}</Num></div><Bar value={lv.pct} /><div className="mt-1 text-xs muted">🔥 <Num>{p.streak.count}</Num> يوم متتالٍ</div></div>
@@ -53,7 +58,7 @@ export default function ProgressPage() {
       <section className="card p-5">
         <h2 className="mb-3 text-lg font-bold">إتقان الوحدات</h2>
         <div className="space-y-3">
-          {UNITS.map((u) => {
+          {unitsOfTerm(term).map((u) => {
             const m = unitMastery(p, u.id);
             return (
               <div key={u.id}>

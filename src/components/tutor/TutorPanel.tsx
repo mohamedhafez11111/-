@@ -5,6 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 import { MathText } from "@/components/ui/MathText";
 import { readLS, removeLS, useLocal } from "@/lib/storage";
 import { LESSON_BY_ID, LESSONS, lc } from "@/content";
+import { ACTIVE_TERMS_TEXT } from "@/content/terms";
 
 interface Msg { role: "user" | "assistant"; content: string; image?: string; ts: number }
 interface Chat { id: string; title: string; lessonId?: string; messages: Msg[]; updated: number }
@@ -133,7 +134,7 @@ export function TutorChat({ fullPage = false, onClose }: { fullPage?: boolean; o
           <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-600 text-white"><Icon name="bot" size={20} /></span>
           <div>
             <div className="font-bold">المعلم الذكي</div>
-            <div className="text-xs muted">رياضيات الصف العاشر · الفصل الأول</div>
+            <div className="text-xs muted">رياضيات الصف العاشر · {ACTIVE_TERMS_TEXT}</div>
           </div>
         </div>
         <div className="flex items-center gap-1">
@@ -166,7 +167,7 @@ export function TutorChat({ fullPage = false, onClose }: { fullPage?: boolean; o
         {!online && <div className="rounded-xl bg-warn-50 p-3 text-sm text-warn-700">أنت غير متصل بالإنترنت؛ المعلم الذكي يحتاج إلى اتصال.</div>}
         {!active && !unavailable && (
           <div className="space-y-3 text-sm">
-            <p>مرحباً! أنا معلمك الذكي. اسألني عن أي فكرة في دروس الفصل الأول، أو أرسل مسألة (نصاً أو صورة) وسأساعدك خطوة بخطوة.</p>
+            <p>مرحباً! أنا معلمك الذكي. اسألني عن أي فكرة في دروس {ACTIVE_TERMS_TEXT}، أو أرسل مسألة (نصاً أو صورة) وسأساعدك خطوة بخطوة.</p>
             {lessonId && <p className="rounded-lg bg-brand-50 p-2 text-brand-800 dark:bg-brand-900/40 dark:text-white">سأركّز على درس {lc(lessonId)}: {LESSON_BY_ID[lessonId]?.title}</p>}
             {chats.length > 0 && (
               <div>

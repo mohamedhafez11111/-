@@ -4,7 +4,9 @@
  * لكل وحدة ودرس وسؤال معرّف ثابت لا يتغير.
  */
 
-export type UnitId = "u1" | "u2" | "u3" | "u4" | "u5" | "u6" | "u7" | "u8";
+export type UnitId = `u${number}`;
+/** الفصل الدراسي */
+export type Term = 1 | 2;
 export type Level = "basic" | "intermediate" | "advanced";
 /** 1 سهل، 2 متوسط، 3 متقدم، 4 تحدٍّ وإثراء */
 export type Difficulty = 1 | 2 | 3 | 4;
@@ -49,6 +51,7 @@ export type GameId =
 
 export interface Unit {
   id: UnitId;
+  term: Term;
   number: number;
   title: string;
   color: string; // لون مميز (hex)

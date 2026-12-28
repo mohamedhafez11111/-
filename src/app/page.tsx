@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
-import { UNITS, LESSON_BY_ID, LESSONS, lc } from "@/content";
-import { useProgress, curriculumProgress, unitMastery, lessonProgress, levelOf, stats, today } from "@/lib/progress";
+import { LESSON_BY_ID, lc } from "@/content";
+import { unitsOfTerm, lessonsOfTerm, termOfLesson, termLabel } from "@/content/terms";
+import { TermSwitch } from "@/components/ui/TermSwitch";
+import { useTerm } from "@/lib/term";
+import { useProgress, curriculumProgress, completedLessons, unitMastery, lessonProgress, levelOf, today } from "@/lib/progress";
 import { Icon } from "@/components/ui/Icon";
 import { Ring, Bar, UnitBadge, usePublicContent } from "@/components/ui/bits";
 import { Num } from "@/components/ui/MathText";
@@ -16,13 +19,14 @@ function greeting() {
 export default function Home() {
   const { p, ready } = useProgress();
   const { data } = usePublicContent();
-  const prog = curriculumProgress(p);
-  const st = stats(p);
+  const [term] = useTerm();
+  const lessons = lessonsOfTerm(term);
+  const prog = curriculumProgress(p, term);
   const lv = levelOf(p.xp);
   const tutorOn = useTutorAvailable();
-  const nextLesson = p.lastLesson && !p.lessons[p.lastLesson]?.completed
+  const nextLesson = p.lastLesson && termOfLesson(p.lastLesson) === term && !p.lessons[p.lastLesson]?.completed
     ? LESSON_BY_ID[p.lastLesson]
-    : LESSONS.find((l) => !p.lessons[l.id]?.completed) ?? LESSONS[0];
+    : lessons.find((l) => !p.lessons[l.id]?.completed) ?? lessons[0];
 
   return (
     <div className="space-y-7">
@@ -36,13 +40,14 @@ export default function Home() {
               <img src={BRAND.logo} alt={`شعار ${BRAND.schoolName}`} width={72} height={72} className="h-16 w-16 rounded-2xl bg-white object-contain p-1 shadow-sm sm:h-[72px] sm:w-[72px]" />
               <div>
                 <div className="text-lg font-bold">{BRAND.schoolName}</div>
-                <div className="text-sm muted">{BRAND.governorate} · الصف العاشر – الفصل الدراسي الأول</div>
+                <div className="text-sm muted">{BRAND.governorate} · الصف العاشر – {termLabel(term)}</div>
                 <div className="text-sm font-semibold text-brand-700 dark:text-brand-300">إعداد: {BRAND.teacher}</div>
               </div>
             </div>
             <p className="pt-2 font-semibold text-brand-600">{greeting()} 👋</p>
             <h1 className="text-2xl font-bold sm:text-3xl">أهلاً بك في منصة الرياضيات التفاعلية</h1>
-            <p className="max-w-xl muted">كل ما تحتاجه لرياضيات الصف العاشر – الفصل الدراسي الأول في مكان واحد: دروس تفاعلية، مختبرات، {tutorOn ? "اختبارات، ألعاب، ومعلم ذكي." : "اختبارات، وألعاب."}</p>
+            <p className="max-w-xl muted">كل ما تحتاجه لرياضيات الصف العاشر – {termLabel(term)} في مكان واحد: دروس تفاعلية، مختبرات، {tutorOn ? "اختبارات، ألعاب، ومعلم ذكي." : "اختبارات، وألعاب."}</p>
+            <TermSwitch className="lg:hidden" />
             <div className="flex flex-wrap gap-2 pt-2">
               <Link href={`/lessons/${nextLesson.id}`} className="btn btn-primary"><Icon name="play" size={18} /> {ready && p.lastLesson ? "تابع التعلّم" : "ابدأ التعلّم"}: {lc(nextLesson.id)} {nextLesson.title}</Link>
               <Link href="/curriculum" className="btn btn-ghost"><Icon name="map" size={18} /> خريطة المنهج</Link>
@@ -52,7 +57,7 @@ export default function Home() {
             <Ring value={ready ? prog : 0} size={84} stroke={9} label="نسبة إنجاز المنهج" />
             <div className="space-y-1 text-sm">
               <div className="font-bold">إنجاز المنهج</div>
-              <div className="muted">دروس مكتملة: <Num>{`${st.lessonsCompleted} / ${LESSONS.length}`}</Num></div>
+              <div className="muted">دروس مكتملة: <Num>{`${completedLessons(p, term)} / ${lessons.length}`}</Num></div>
               <div className="muted">المستوى <Num>{lv.level}</Num>: {lv.name}</div>
               <div className="muted">⚡ <Num>{p.xp}</Num> نقطة · 🔥 <Num>{p.streak.count}</Num> يوم</div>
             </div>
@@ -95,7 +100,7 @@ export default function Home() {
           <Link href="/lessons" className="text-sm font-semibold text-brand-600">كل الدروس ←</Link>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {UNITS.map((u) => {
+          {unitsOfTerm(term).map((u) => {
             const lp = u.lessonIds.reduce((a, id) => a + lessonProgress(p, id), 0) / u.lessonIds.length;
             return (
               <Link key={u.id} href={`/curriculum#${u.id}`} className="card group flex flex-col gap-3 p-4 transition hover:-translate-y-0.5 hover:shadow-lg" style={{ borderTop: `4px solid ${u.color}` }}>
